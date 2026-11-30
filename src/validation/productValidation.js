@@ -22,6 +22,7 @@ export const getAllProductSchema = {
       .default('desc'),
     minPrice: Joi.number().min(0),
     maxPrice: Joi.number().min(Joi.ref('minPrice')),
+    includeOutOfStock: Joi.boolean().default(false),
   })
 };
 export const ProductIdSchema = {
@@ -32,6 +33,7 @@ export const createNoteSchema = {
     title: Joi.string().min(1).required(),
     description: Joi.string().allow(''),
     tag: Joi.string(),
+    quantity: Joi.number().integer().min(0),
     
   })
 };
@@ -41,6 +43,7 @@ export const updateProductSchema = {
     title: Joi.string().min(1),
     description: Joi.string().allow(''),
     tag: Joi.string(),
-    price: Joi.number().required()
+    price: Joi.number().min(0),
+    quantity: Joi.number().integer().min(0)
   }).min(1)
 };

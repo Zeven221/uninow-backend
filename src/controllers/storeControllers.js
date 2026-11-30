@@ -11,12 +11,17 @@ export const getAllProducts = async (req, res) => {
     order = 'desc',
     minPrice,
     maxPrice,
+    includeOutOfStock = false,
   } = req.query;
   const skip = (page - 1) * perPage;
   const productQuery = Product.find();
 
   if (tag) {
     productQuery.where('tag').equals(tag);
+  }
+
+  if (!includeOutOfStock) {
+    productQuery.where('quantity').gt(0);
   }
 
   if (search?.trim()) {

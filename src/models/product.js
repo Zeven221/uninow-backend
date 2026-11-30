@@ -20,6 +20,15 @@ const productSchema = Schema(
             type: Number,
             required: true
         },
+        quantity: {
+            type: Number,
+            min: 0,
+            validate: {
+                validator: Number.isInteger,
+                message: "Quantity must be an integer"
+            },
+            default: 0
+        },
         rating: {
             type: Number,
             required: false,

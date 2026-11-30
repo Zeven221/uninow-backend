@@ -1,5 +1,5 @@
 import createHttpError from 'http-errors';
-import { Order } from '../models/order..js';
+import { Order } from '../models/order.js';
 import { Product } from '../models/product.js';
 import { ORDER_STATUSES } from '../constant/orderStatus.js';
 
