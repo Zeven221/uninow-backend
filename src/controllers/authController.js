@@ -177,3 +177,28 @@ export const resetPassword = async (req, res) => {
     message: 'Password reset successfully. Please log in again.',
   });
 };
+
+export const loginAdmin = async (req, res) => {
+  const { email, password } = req.body;
+
+  const user = await User.findOne({ email: email.toLowerCase() });
+  if (!user) {
+    throw createHttpError(401, 'Invalid credentials');
+  }
+
+  const isValidPassword = await bcrypt.compare(password, user.password);
+  if (!isValidPassword) {
+    throw createHttpError(401, 'Invalid credentials');
+  }
+
+  if (!user.isAdmin) {
+    throw createHttpError(403, 'Admin access required');
+  }
+
+  await Session.deleteMany({ userId: user._id });
+
+  const newSession = await createSession(user._id);
+  setSessionCookies(res, newSession);
+
+  res.status(200).json(user);
+};
