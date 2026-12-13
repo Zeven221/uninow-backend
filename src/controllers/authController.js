@@ -202,3 +202,7 @@ export const loginAdmin = async (req, res) => {
 
   res.status(200).json(user);
 };
+
+export const getAdminMe = async (req, res) => {
+  res.status(200).json(req.user);
+};

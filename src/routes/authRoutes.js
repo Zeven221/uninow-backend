@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { celebrate } from 'celebrate';
-import { registerUser, loginUser, loginAdmin, logoutUser, refreshUserSession, requestResetEmail, resetPassword,  } from '../controllers/authController.js';
+import { registerUser, loginUser, loginAdmin, logoutUser, refreshUserSession, requestResetEmail, resetPassword, getAdminMe } from '../controllers/authController.js';
 import { registerUserSchema, loginUserSchema, requestResetEmailSchema, resetPasswordSchema } from '../validation/authValidation.js';
+import { authenticate } from '../middleware/authenticate/authenticate.js';
+import { requireAdmin } from '../middleware/authenticate/requireAdmin.js';
 
 const router = Router();
 
@@ -19,4 +21,6 @@ router.post(
   celebrate(resetPasswordSchema),
   resetPassword
 );
+router.get('/auth/admin/me', authenticate, requireAdmin, getAdminMe);
+
 export default router;
