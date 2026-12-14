@@ -34,3 +34,29 @@ export async function saveFileToCloudinary(buffer, userId) {
     uploadStream.end(buffer);
   });
 }
+
+export async function saveProductImage(buffer, productId) {
+  const options = {
+    folder: 'uninow/products',
+    public_id: `product_${productId}`,
+    resource_type: 'image',
+    overwrite: true,
+    unique_filename: false,
+    transformation: [
+      { width: 1000, height: 1000, crop: 'fill', gravity: 'auto' },
+      { fetch_format: 'auto', quality: 'auto' },
+    ],
+  };
+
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      options,
+      (error, result) => {
+        if (error) return reject(error);
+        resolve(result);
+      },
+    );
+
+    uploadStream.end(buffer);
+  });
+}

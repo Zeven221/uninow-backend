@@ -12,7 +12,11 @@ export const getAllProductSchema = {
   [Segments.QUERY]: Joi.object({
     perPage: Joi.number().integer().min(5).max(20).default(10),
     page: Joi.number().min(1).default(1),
-    tag: Joi.string(),
+    tag: Joi.string().custom(productIdValidator),
+    tags: Joi.alternatives().try(
+      Joi.string().custom(productIdValidator),
+      Joi.array().items(Joi.string().custom(productIdValidator)).min(1)
+    ),
     search: Joi.string().trim().allow(''),
     sortBy: Joi.string()
       .valid('price', 'popularity', 'createdAt')
@@ -28,21 +32,29 @@ export const getAllProductSchema = {
 export const ProductIdSchema = {
   ...productId
 };
-export const createNoteSchema = {
+export const createProductSchema = {
   [Segments.BODY]: Joi.object({
-    title: Joi.string().min(1).required(),
-    description: Joi.string().allow(''),
-    tag: Joi.string(),
-    quantity: Joi.number().integer().min(0),
-    
+    title: Joi.string().trim().min(1).required(),
+    description: Joi.string().trim().allow(''),
+    tags: Joi.alternatives()
+      .try(
+        Joi.array().items(Joi.string().custom(productIdValidator)).min(1).unique(),
+        Joi.string().trim().min(1),
+      )
+      .required(),
+    price: Joi.number().min(0).required(),
+    quantity: Joi.number().integer().min(0).default(0),
   })
 };
 export const updateProductSchema = {
   ...productId,
   [Segments.BODY]: Joi.object({
-    title: Joi.string().min(1),
-    description: Joi.string().allow(''),
-    tag: Joi.string(),
+    title: Joi.string().trim().min(1),
+    description: Joi.string().trim().allow(''),
+    tags: Joi.alternatives().try(
+      Joi.array().items(Joi.string().custom(productIdValidator)).min(1).unique(),
+      Joi.string().trim().min(1),
+    ),
     price: Joi.number().min(0),
     quantity: Joi.number().integer().min(0)
   }).min(1)

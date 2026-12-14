@@ -11,10 +11,16 @@ const productSchema = Schema(
             type: String,
             trim: true
         },
-        tag: {
-            type: String,
+        tags: {
+            type: [{
+                type: Schema.Types.ObjectId,
+                ref: "Tag"
+            }],
             required: true,
-            enum: []
+            validate: {
+                validator: (tags) => tags.length > 0,
+                message: "At least one tag is required"
+            }
         },
         price: {
             type: Number,
@@ -33,6 +39,10 @@ const productSchema = Schema(
             type: Number,
             required: false,
             default: 0
+        },
+        imageUrl: {
+            type: String,
+            default: 'https://res.cloudinary.com/tbjnkwtf/image/upload/v1797269019/Screenshot_From_2026-12-14_19-22-42.png'
         }
     },
     {

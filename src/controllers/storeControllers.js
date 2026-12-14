@@ -1,9 +1,33 @@
 import createHttpError from 'http-errors';
 import { Product } from '../models/product.js';
+import { Tag } from '../models/tag.js';
+import { saveProductImage } from '../utils/saveFileToCloudinary.js';
+
+const normalizeTagIds = (tags) => {
+  if (Array.isArray(tags)) return [...new Set(tags)];
+  return typeof tags === 'string'
+    ? [...new Set(tags.split(',').map((tag) => tag.trim()).filter(Boolean))]
+    : [];
+};
+
+const validateTags = async (tags) => {
+  const tagIds = normalizeTagIds(tags);
+  if (tagIds.length === 0) {
+    throw createHttpError(400, 'Вкажіть хоча б один тег.');
+  }
+
+  const existingTags = await Tag.find({ _id: { $in: tagIds } }).select('_id');
+  if (existingTags.length !== tagIds.length) {
+    throw createHttpError(400, 'Один або кілька тегів не існують.');
+  }
+
+  return tagIds;
+};
 
 export const getAllProducts = async (req, res) => {
   const {
     tag,
+    tags,
     search,
     perPage = 10,
     page = 1,
@@ -16,8 +40,10 @@ export const getAllProducts = async (req, res) => {
   const skip = (page - 1) * perPage;
   const productQuery = Product.find();
 
-  if (tag) {
-    productQuery.where('tag').equals(tag);
+  if (tags) {
+    productQuery.where('tags').in(normalizeTagIds(tags));
+  } else if (tag) {
+    productQuery.where('tags').equals(tag);
   }
 
   if (!includeOutOfStock) {
@@ -46,7 +72,8 @@ export const getAllProducts = async (req, res) => {
     productQuery
       .sort({ [sortBy]: sortDirection })
       .skip(skip)
-      .limit(perPage),
+      .limit(perPage)
+      .populate('tags'),
   ]);
   const totalPages = Math.ceil(totalProducts / perPage);
 
@@ -61,7 +88,7 @@ export const getAllProducts = async (req, res) => {
 
 export const getProductById = async (req, res) => {
   const { productId } = req.params;
-  const product = await Product.findById(productId);
+  const product = await Product.findById(productId).populate('tags');
 
   if (!product) {
     throw createHttpError(404, 'Товар не знайдено.');
@@ -71,7 +98,31 @@ export const getProductById = async (req, res) => {
 };
 
 export const createProduct = async (req, res) => {
-  const product = await Product.create(req.body);
+  const { title, description = '', tags, price, quantity = 0 } = req.body;
+  const validatedTags = await validateTags(tags);
+
+  const product = await Product.create({
+    title,
+    description,
+    tags: validatedTags,
+    price,
+    quantity,
+  });
+
+  if (req.file?.buffer) {
+    try {
+      const result = await saveProductImage(req.file.buffer, product._id);
+      if (result?.secure_url) {
+        product.imageUrl = result.secure_url;
+        await product.save();
+      }
+    } catch {
+      await Product.findByIdAndDelete(product._id);
+      throw createHttpError(502, 'Не вдалося завантажити зображення товару.');
+    }
+  }
+
+  await product.populate('tags');
   res.status(201).json(product);
 };
 
@@ -88,10 +139,24 @@ export const deleteProduct = async (req, res) => {
 
 export const updateProduct = async (req, res) => {
   const { productId } = req.params;
-  const product = await Product.findByIdAndUpdate(productId, req.body, {
+  const updateData = { ...req.body };
+
+  if (updateData.tags) {
+    updateData.tags = await validateTags(updateData.tags);
+  }
+
+  if (req.file?.buffer) {
+    const result = await saveProductImage(req.file.buffer, productId);
+    if (!result?.secure_url) {
+      throw createHttpError(502, 'Не вдалося завантажити зображення товару.');
+    }
+    updateData.imageUrl = result.secure_url;
+  }
+
+  const product = await Product.findByIdAndUpdate(productId, updateData, {
     new: true,
     runValidators: true,
-  });
+  }).populate('tags');
 
   if (!product) {
     throw createHttpError(404, 'Товар не знайдено.');
