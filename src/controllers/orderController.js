@@ -78,7 +78,7 @@ export const getAllOrdersForAdmin = async (req, res) => {
 	const skip = (page - 1) * perPage;
 
 	if (req.query.filter === 'complete') {
-		query.status = ORDER_STATUSES.COMPLETED;
+		query.status = { $in: [ORDER_STATUSES.COMPLETED, ORDER_STATUSES.IN_CANCEL] };
 	} else if (req.query.filter === 'not-complete') {
 		query.status = {
 			$nin: [ORDER_STATUSES.IN_CANCEL, ORDER_STATUSES.COMPLETED],
