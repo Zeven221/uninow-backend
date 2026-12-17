@@ -1,7 +1,7 @@
 import createHttpError from 'http-errors';
 import { Product } from '../models/product.js';
 import { Tag } from '../models/tag.js';
-import { saveProductImage } from '../utils/saveFileToCloudinary.js';
+import { saveProductImage, deleteProductImage } from '../utils/saveFileToCloudinary.js';
 
 const normalizeTagIds = (tags) => {
   if (Array.isArray(tags)) return [...new Set(tags)];
@@ -23,6 +23,8 @@ const validateTags = async (tags) => {
 
   return tagIds;
 };
+
+const escapeRegex = (value) => value.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
 
 export const getAllProducts = async (req, res) => {
   const {
@@ -51,19 +53,20 @@ export const getAllProducts = async (req, res) => {
   }
 
   if (search?.trim()) {
+    const escapedSearch = escapeRegex(search);
     productQuery.where({
       $or: [
-        { title: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
+        { title: { $regex: escapedSearch, $options: 'i' } },
+        { description: { $regex: escapedSearch, $options: 'i' } },
       ],
     });
   }
 
   if (minPrice !== undefined || maxPrice !== undefined) {
     const priceFilter = {};
-    if (minPrice !== undefined) priceFilter.$gte = minPrice;
-    if (maxPrice !== undefined) priceFilter.$lte = maxPrice;
-    productQuery.where('price').equals(priceFilter);
+    if (minPrice !== undefined) priceFilter.$gte = Number(minPrice);
+    if (maxPrice !== undefined) priceFilter.$lte = Number(maxPrice);
+    productQuery.where('price', priceFilter);
   }
 
   const sortDirection = order === 'asc' ? 1 : -1;
@@ -134,11 +137,18 @@ export const deleteProduct = async (req, res) => {
     throw createHttpError(404, 'Товар не знайдено.');
   }
 
+  await deleteProductImage(productId).catch(() => undefined);
   res.status(200).json(product);
 };
 
 export const updateProduct = async (req, res) => {
   const { productId } = req.params;
+  const existingProduct = await Product.findById(productId);
+
+  if (!existingProduct) {
+    throw createHttpError(404, 'Товар не знайдено.');
+  }
+
   const updateData = { ...req.body };
 
   if (updateData.tags) {
@@ -146,21 +156,21 @@ export const updateProduct = async (req, res) => {
   }
 
   if (req.file?.buffer) {
-    const result = await saveProductImage(req.file.buffer, productId);
-    if (!result?.secure_url) {
+    try {
+      const result = await saveProductImage(req.file.buffer, productId);
+      if (!result?.secure_url) {
+        throw createHttpError(502, 'Не вдалося завантажити зображення товару.');
+      }
+      updateData.imageUrl = result.secure_url;
+    } catch {
       throw createHttpError(502, 'Не вдалося завантажити зображення товару.');
     }
-    updateData.imageUrl = result.secure_url;
   }
 
   const product = await Product.findByIdAndUpdate(productId, updateData, {
     new: true,
     runValidators: true,
   }).populate('tags');
-
-  if (!product) {
-    throw createHttpError(404, 'Товар не знайдено.');
-  }
 
   res.status(200).json(product);
 };

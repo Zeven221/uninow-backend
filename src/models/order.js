@@ -1,6 +1,31 @@
 import { model, Schema } from 'mongoose';
 import { ORDER_STATUSES } from '../constant/orderStatus.js';
 
+const orderProductSchema = new Schema(
+	{
+		productId: {
+			type: Schema.Types.ObjectId,
+			ref: 'Product',
+			required: true,
+		},
+		productTitle: {
+			type: String,
+			required: true,
+			trim: true,
+		},
+		price: {
+			type: Number,
+			required: true,
+			min: 0,
+		},
+		miniPhoto: {
+			type: String,
+			default: null,
+		},
+	},
+	{ _id: false },
+);
+
 const orderSchema = new Schema(
 	{
 		userId: {
@@ -12,6 +37,13 @@ const orderSchema = new Schema(
 			type: Schema.Types.ObjectId,
 			ref: 'Product',
 			required: true,
+		},
+		products: {
+			type: [orderProductSchema],
+			validate: {
+				validator: (products) => products.length > 0,
+				message: 'At least one product is required',
+			},
 		},
 		firstName: {
 			type: String,

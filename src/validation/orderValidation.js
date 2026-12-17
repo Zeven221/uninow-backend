@@ -7,12 +7,12 @@ const objectId = (value, helpers) =>
 
 export const createOrderSchema = {
 	[Segments.BODY]: Joi.object({
-		productId: Joi.string().custom(objectId).required(),
+		products: Joi.array().items(Joi.string().custom(objectId)).min(1).max(100).unique(),
+		productId: Joi.string().custom(objectId),
 		firstName: Joi.string().trim().min(1).max(60).required(),
 		lastName: Joi.string().trim().min(1).max(60).required(),
 		phoneNumber: Joi.string().trim().min(7).max(20).required(),
-		miniPhoto: Joi.string().uri().allow(''),
-	}),
+	}).xor('products', 'productId'),
 };
 
 export const updateOrderSchema = {

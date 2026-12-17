@@ -4,21 +4,36 @@ import { Product } from '../models/product.js';
 import { ORDER_STATUSES } from '../constant/orderStatus.js';
 
 export const createOrder = async (req, res) => {
-	const product = await Product.findById(req.body.productId);
+	const productIds = req.body.products ?? [req.body.productId];
+	const foundProducts = await Product.find({ _id: { $in: productIds } });
 
-	if (!product) {
-		throw createHttpError(404, 'Товар не знайдено.');
+	if (foundProducts.length !== productIds.length) {
+		throw createHttpError(404, 'Один або кілька товарів не знайдено.');
 	}
+
+	const productsById = new Map(foundProducts.map((product) => [product._id.toString(), product]));
+	const products = productIds.map((productId) => {
+		const product = productsById.get(productId.toString());
+
+		return {
+			productId: product._id,
+			productTitle: product.title,
+			price: product.price,
+			miniPhoto: product.imageUrl,
+		};
+	});
+	const firstProduct = products[0];
 
 	const order = await Order.create({
 		userId: req.user._id,
-		productId: product._id,
+		products,
+		productId: firstProduct.productId,
 		firstName: req.body.firstName,
 		lastName: req.body.lastName,
 		phoneNumber: req.body.phoneNumber,
-		productTitle: product.title,
-		price: product.price,
-		miniPhoto: req.body.miniPhoto ?? null,
+		productTitle: firstProduct.productTitle,
+		price: firstProduct.price,
+		miniPhoto: firstProduct.miniPhoto,
 		status: ORDER_STATUSES.IN_PROCESS,
 	});
 
@@ -44,7 +59,10 @@ export const updateOrderStatusForAdmin = async (req, res) => {
 		req.params.orderId,
 		{ status: req.body.status },
 		{ new: true, runValidators: true },
-	).populate('userId', 'username email avatarImg').populate('productId', 'title imageUrl price description tags');
+	)
+		.populate('userId', 'username email avatarImg')
+		.populate('productId', 'title imageUrl price description tags')
+		.populate('products.productId', 'title imageUrl price description tags');
 
 	if (!order) {
 		throw createHttpError(404, 'Замовлення не знайдено.');
@@ -71,6 +89,7 @@ export const getAllOrdersForAdmin = async (req, res) => {
 		Order.find(query)
 			.populate('userId', 'username email avatarImg')
 			.populate('productId', 'title imageUrl price')
+			.populate('products.productId', 'title imageUrl price')
 			.sort({ createdAt: -1 })
 			.skip(skip)
 			.limit(perPage),
@@ -89,7 +108,8 @@ export const getAllOrdersForAdmin = async (req, res) => {
 export const getOrderByIdForAdmin = async (req, res) => {
 	const order = await Order.findById(req.params.orderId)
 		.populate('userId', 'username email avatarImg')
-		.populate('productId', 'title imageUrl price description tags');
+		.populate('productId', 'title imageUrl price description tags')
+		.populate('products.productId', 'title imageUrl price description tags');
 
 	if (!order) {
 		throw createHttpError(404, 'Замовлення не знайдено.');

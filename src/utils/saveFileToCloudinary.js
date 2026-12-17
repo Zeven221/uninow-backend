@@ -35,6 +35,12 @@ export async function saveFileToCloudinary(buffer, userId) {
   });
 }
 
+export async function deleteProductImage(productId) {
+  return cloudinary.uploader.destroy(`uninow/products/product_${productId}`, {
+    resource_type: 'image',
+  });
+}
+
 export async function saveProductImage(buffer, productId) {
   const options = {
     folder: 'uninow/products',
